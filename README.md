@@ -137,10 +137,89 @@ push aliases stay denied in both modes.
 Patterns are extended regular expressions (`grep -E`); attribution patterns are case-insensitive.
 Globs without a `/` match the file name; globs with a `/` match the path relative to the project.
 
+### Required model
+
+`model` blocks critical work unless the session runs the required model. The model is not in the hook
+input, so `SessionStart` and `PostModelSwitch` write it to `$GARITA_STATE_DIR/model/<session_id>`;
+`UserPromptSubmit` and `PreToolUse` read it.
+
+```json
+{
+    "model": {
+        "require": "opus",
+        "message": "Production needs Opus. Switch with /model opus.",
+        "prompts": ["make[[:space:]]+deploy", "production server"],
+        "commands": ["ssh[[:space:]]+(prod|db)([[:space:]]|$)"],
+        "files": ["runbook/deploy-*.md"],
+        "agents": ["ops"]
+    }
+}
+```
+
+| Matches | Model state | Result |
+|---|---|---|
+| `prompts` (case-insensitive) | not `require` or unknown | prompt blocked |
+| `commands`, `files` | not `require` or unknown | tool call denied |
+| any, inside a subagent | subagent type not in `agents` | denied, even under the required model |
+| `Agent` call to a type in `agents` with a `model` override that is not `require` | — | denied |
+
+Agents listed in `agents` must pin the model in their frontmatter (`model: opus`). Unknown state fails
+closed: run `/model` once to record it.
+
+### Gated pull requests
+
+`gates` denies `gh pr create` into a base branch until the head branch has recorded local checks at its
+current commit. Record them from the repo with `garita-checked`, which runs the command and writes the
+record only if it passes:
+
+```bash
+~/path/to/garita/bin/garita-checked --note "web guidance reviewed" -- make test
+```
+
+```json
+{
+    "gates": [
+        { "base": "staging", "message": "Run the tests and the web review first." },
+        { "base": "production", "head": "hotfix/.*", "message": "Hotfixes need local tests first." }
+    ]
+}
+```
+
+`base` and `head` are anchored regular expressions; `head` defaults to any branch. A new commit on the
+head branch invalidates the record. Records live in `$GARITA_STATE_DIR/checks`.
+
+### Stop reminders
+
+`reminders` makes the agent keep working when, at the end of a turn, recent commits are left behind.
+Each finding is reminded once.
+
+```json
+{
+    "reminders": {
+        "repos": ["~/code/*"],
+        "windowHours": 12,
+        "ahead": [{ "from": "develop", "to": "staging", "message": "Open the develop to staging PR." }],
+        "queue": {
+            "files": ["runbook/deploy-*.md"],
+            "marker": "Undated.",
+            "paths": ["**/.env*.example", "**/migrations/**"],
+            "branch": "develop",
+            "message": "These commits may need manual steps: add them to the deploy queue."
+        }
+    }
+}
+```
+
+- `ahead`: `from` has commits from the last `windowHours` that `origin/<to>` lacks (fetched before
+  reminding).
+- `queue`: the queue is the file among `files` (relative to the project) that contains `marker`. Commits
+  on `branch` touching `paths` (git globs) newer than the queue's last change trigger the reminder.
+
 ## Failure behavior
 
 If a hook fails (missing `jq`, broken input), it warns on stderr and lets the tool call through, except
-`guard-git` on a command that mentions `push`, which blocks it.
+`guard-git` on a command that mentions `push`, and `guard-model` on work it already matched as
+critical, which block it.
 
 ## opencode
 

@@ -136,6 +136,130 @@
                     }
                 }
             }
+        },
+        "model": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "require": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "prompts": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "commands": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "agents": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "gates": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": [
+                    "base"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                    "base": {
+                        "type": "string"
+                    },
+                    "head": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "reminders": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "repos": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "windowHours": true,
+                "ahead": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "from",
+                            "to"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                            "from": {
+                                "type": "string"
+                            },
+                            "to": {
+                                "type": "string"
+                            },
+                            "message": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "queue": {
+                    "type": "object",
+                    "required": [
+                        "files",
+                        "marker",
+                        "paths"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                        "files": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "marker": {
+                            "type": "string"
+                        },
+                        "paths": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "branch": {
+                            "type": "string"
+                        },
+                        "message": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
         }
     },
     "$defs": {
