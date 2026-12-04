@@ -5,6 +5,17 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.2.0] - 2026-12-04
+
+### Agregado
+
+- `model`: bloquea prompts, comandos, archivos y subagentes críticos si la sesión no corre el modelo
+  requerido. `SessionStart` y `PostModelSwitch` guardan el modelo por sesión; sin dato, se niega.
+- `gates`: `gh pr create` hacia una base protegida pide checks locales registrados con
+  `bin/garita-checked` sobre el commit actual de la rama.
+- `reminders`: hook `Stop` que recuerda una vez las ramas adelantadas a su destino y los commits con
+  pasos manuales que no llegaron a la cola de despliegue.
+
 ## [1.1.0] - 2026-11-24
 
 ### Agregado
