@@ -5,6 +5,13 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.2.1] - 2026-12-04
+
+### Corregido
+
+- `reminders.ahead` no recuerda mientras haya un PR abierto de `from` a `to`; antes insistía con
+  cada commit nuevo aunque el PR ya estuviera esperando CI.
+
 ## [1.2.0] - 2026-12-04
 
 ### Agregado
