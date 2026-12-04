@@ -3,6 +3,10 @@ load helpers
 setup() {
     setup_project
     export GARITA_STATE_DIR="$BATS_TEST_TMPDIR/state"
+    mkdir -p "$BATS_TEST_TMPDIR/bin"
+    printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"%s/gh.log"\necho "${GH_OPEN_PRS:-0}"\n' "$BATS_TEST_TMPDIR" >"$BATS_TEST_TMPDIR/bin/gh"
+    chmod +x "$BATS_TEST_TMPDIR/bin/gh"
+    export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
     REMOTE="$BATS_TEST_TMPDIR/remote.git"
     REPOS="$BATS_TEST_TMPDIR/repos"
     REPO="$REPOS/app"
@@ -96,4 +100,19 @@ stop() {
     git -C "$REPO" fetch -q origin
     run stop
     [[ "$output" == *'none open'* ]]
+}
+
+@test 'open PR between the branches keeps quiet' {
+    commit feature
+    GH_OPEN_PRS=1 run stop
+    [[ -z "$output" ]]
+    grep -q -- '--head develop --base staging' "$BATS_TEST_TMPDIR/gh.log"
+}
+
+@test 'open PR does not burn the reminder' {
+    commit feature
+    GH_OPEN_PRS=1 run stop
+    [[ -z "$output" ]]
+    run stop
+    [[ "$output" == *'Open the PR.'* ]]
 }

@@ -211,7 +211,8 @@ Each finding is reminded once.
 ```
 
 - `ahead`: `from` has commits from the last `windowHours` that `origin/<to>` lacks (fetched before
-  reminding).
+  reminding). Stays quiet while an open PR from `from` to `to` exists (checked with `gh`, if
+  installed and authenticated).
 - `queue`: the queue is the file among `files` (relative to the project) that contains `marker`. Commits
   on `branch` touching `paths` (git globs) newer than the queue's last change trigger the reminder.
 

@@ -37,6 +37,15 @@ ahead() {
     git -C "$1" rev-list --count --since="@$cutoff" "origin/$3..refs/heads/$2" 2>/dev/null || echo 0
 }
 
+pr_open() {
+    local slug count
+    command -v gh >/dev/null || return 1
+    slug=$(git -C "$1" remote get-url origin 2>/dev/null | garita_slug)
+    [[ -n "$slug" ]] || return 1
+    count=$(timeout 15 gh pr list -R "$slug" --state open --head "$2" --base "$3" --json number -q length 2>/dev/null || true)
+    [[ "${count:-0}" -gt 0 ]]
+}
+
 while IFS= read -r pair; do
     [[ -n "$pair" ]] || continue
     from=$(printf '%s' "$pair" | jq -r '.from')
@@ -48,6 +57,7 @@ while IFS= read -r pair; do
         timeout 15 git -C "$repo" fetch -q origin "$to" 2>/dev/null || true
         count=$(ahead "$repo" "$from" "$to")
         [[ "$count" -gt 0 ]] || continue
+        pr_open "$repo" "$from" "$to" && continue
         new_key "ahead:$repo:$from:$to:$(git -C "$repo" rev-parse "refs/heads/$from")" || continue
         found+=("$(basename "$repo") +$count")
     done
