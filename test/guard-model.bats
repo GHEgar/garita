@@ -5,6 +5,8 @@ RULES='{"model": {"require": "opus", "message": "Needs Opus.", "prompts": ["depl
 setup() {
     setup_project
     export GARITA_STATE_DIR="$BATS_TEST_TMPDIR/state"
+    export CLAUDE_CONFIG_DIR="$BATS_TEST_TMPDIR/home"
+    unset ANTHROPIC_MODEL
     write_config "$RULES"
 }
 
@@ -17,7 +19,7 @@ switch() {
 }
 
 bash_call() {
-    jq -n --arg s "$1" --arg c "$2" --arg a "${3:-}" '{session_id: $s, hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}} + (if $a == "" then {} else {agent_type: $a} end)' | "$ROOT/hooks/guard-model.sh"
+    jq -n --arg s "$1" --arg c "$2" --arg a "${3:-}" --arg t "${TRANSCRIPT:-}" '{session_id: $s, transcript_path: $t, hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: {command: $c}} + (if $a == "" then {} else {agent_type: $a} end)' | "$ROOT/hooks/guard-model.sh"
 }
 
 prompt() {
@@ -47,6 +49,36 @@ prompt() {
     run bash_call s9 'ssh prod uptime'
     [[ "$(decision)" == deny ]]
     [[ "$(reason)" == *unknown* ]]
+}
+
+@test 'model is read from the transcript when there is no state' {
+    TRANSCRIPT="$BATS_TEST_TMPDIR/t.jsonl"
+    printf '%s\n' '{"type":"attachment","attachment":{"type":"model","identity":{"modelId":"claude-sonnet-5-5"}}}' '{"type":"assistant","message":{"model":"claude-opus-5-5"}}' >"$TRANSCRIPT"
+    run bash_call s9 'ssh prod uptime'
+    [[ "$(decision)" == allow ]]
+    printf '%s\n' '{"type":"attachment","attachment":{"type":"model","identity":{"modelId":"claude-sonnet-5-5"}}}' >>"$TRANSCRIPT"
+    run bash_call s9 'ssh prod uptime'
+    [[ "$(decision)" == deny ]]
+}
+
+@test 'model falls back to the settings default' {
+    mkdir -p "$CLAUDE_CONFIG_DIR"
+    printf '{"model": "opus"}' >"$CLAUDE_CONFIG_DIR/settings.json"
+    run bash_call s9 'ssh prod uptime'
+    [[ "$(decision)" == allow ]]
+    printf '{"model": "sonnet"}' >"$PROJECT/.claude/settings.json"
+    run bash_call s9 'ssh prod uptime'
+    [[ "$(decision)" == deny ]]
+}
+
+@test 'recorded state wins over transcript and settings' {
+    mkdir -p "$CLAUDE_CONFIG_DIR"
+    printf '{"model": "opus"}' >"$CLAUDE_CONFIG_DIR/settings.json"
+    TRANSCRIPT="$BATS_TEST_TMPDIR/t.jsonl"
+    printf '%s\n' '{"type":"assistant","message":{"model":"claude-opus-5-5"}}' >"$TRANSCRIPT"
+    switch s1 claude-sonnet-5-5
+    run bash_call s1 'ssh prod uptime'
+    [[ "$(decision)" == deny ]]
 }
 
 @test 'non critical command passes with any model' {
@@ -115,4 +147,71 @@ prompt() {
 @test 'calling a pinned agent without override passes' {
     run bash -c "jq -n '{session_id: \"s1\", tool_name: \"Agent\", tool_input: {subagent_type: \"ops\"}}' | '$ROOT/hooks/guard-model.sh'"
     [[ "$(decision)" == allow ]]
+}
+
+agent_call() {
+    jq -n --arg s "$1" --arg t "$2" --arg m "${3:-}" '{session_id: $s, hook_event_name: "PreToolUse", tool_name: "Agent", tool_input: ({subagent_type: $t} + (if $m == "" then {} else {model: $m} end))}' | "$ROOT/hooks/guard-model.sh"
+}
+
+pin_agent() {
+    mkdir -p "$PROJECT/.claude/agents"
+    printf -- '---\nname: %s\n%s---\nbody\n' "$1" "${2:+model: $2
+}" >"$PROJECT/.claude/agents/$1.md"
+}
+
+@test 'require accepts alternatives' {
+    write_config '{"model": {"require": "opus|fable", "commands": ["ssh[[:space:]]+prod"]}}'
+    remember s1 claude-fable-5-2
+    run bash_call s1 'ssh prod uptime'
+    [[ "$(decision)" == allow ]]
+}
+
+@test 'any agent passes before the session touches critical work' {
+    pin_agent editor sonnet
+    remember s1 claude-opus-5-5
+    run agent_call s1 editor
+    [[ "$(decision)" == allow ]]
+}
+
+@test 'a critical session denies agents on another model' {
+    pin_agent editor sonnet
+    remember s1 claude-opus-5-5
+    run bash_call s1 'ssh prod uptime'
+    run agent_call s1 editor
+    [[ "$(decision)" == deny ]]
+    [[ "$(reason)" == *sonnet* ]]
+}
+
+@test 'a critical session allows agents on the required model' {
+    pin_agent editor sonnet
+    pin_agent planner opus
+    pin_agent helper
+    remember s1 claude-opus-5-5
+    run bash_call s1 'ssh prod uptime'
+    run agent_call s1 planner
+    [[ "$(decision)" == allow ]]
+    run agent_call s1 helper
+    [[ "$(decision)" == allow ]]
+    run agent_call s1 general-purpose
+    [[ "$(decision)" == allow ]]
+    run agent_call s1 editor opus
+    [[ "$(decision)" == allow ]]
+}
+
+@test 'a critical session denies agents of unknown model' {
+    remember s1 claude-opus-5-5
+    run bash_call s1 'ssh prod uptime'
+    run agent_call s1 Explore
+    [[ "$(decision)" == deny ]]
+    [[ "$(reason)" == *unknown* ]]
+}
+
+@test 'a subagent on the required model may do critical work' {
+    pin_agent planner opus
+    pin_agent editor sonnet
+    remember s1 claude-opus-5-5
+    run bash_call s1 'ssh prod uptime' planner
+    [[ "$(decision)" == allow ]]
+    run bash_call s1 'ssh prod uptime' editor
+    [[ "$(decision)" == deny ]]
 }

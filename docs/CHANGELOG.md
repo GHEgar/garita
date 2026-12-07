@@ -5,6 +5,20 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.4.0] - 2026-12-07
+
+### Agregado
+
+- `model`: una sesión que pasó trabajo crítico queda marcada y solo deja delegar en subagentes que
+  corran el modelo de `require` (override, frontmatter o el de la sesión si heredan). Un subagente en
+  ese modelo también puede hacer trabajo crítico, aunque no esté en `agents`.
+
+### Corregido
+
+- `model` ya no bloquea como «modelo desconocido» una sesión que arrancó con el modelo requerido:
+  `SessionStart` no siempre trae el modelo y `/model` al mismo modelo no dispara el cambio. Sin estado
+  registrado, garita lo toma del transcript, de `ANTHROPIC_MODEL` o del `model` de los settings.
+
 ## [1.3.0] - 2026-12-07
 
 ### Agregado

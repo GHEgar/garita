@@ -50,6 +50,17 @@ any_glob() {
     return 1
 }
 
+session_model() {
+    garita_current_model "$(in_input '.session_id // ""')" "$(in_input '.transcript_path // ""')"
+}
+
+agent_model() {
+    local sub="${2:-$(garita_agent_model "$1")}"
+    [[ "$sub" == inherit && -n "${CLAUDE_CODE_SUBAGENT_MODEL:-}" ]] && sub=$CLAUDE_CODE_SUBAGENT_MODEL
+    [[ "$sub" == inherit ]] && sub=$(session_model)
+    printf '%s' "$sub"
+}
+
 require=$(rule '.require // "opus"')
 message=$(rule '.message // "This is critical work and needs the required model. Switch with /model and try again."')
 agents=$(rule '.agents // [] | join(" ")')
@@ -74,7 +85,13 @@ case "$event:$tool" in
         if [[ -n "$override" && " $agents " == *" $target "* ]] && ! printf '%s' "$override" | grep -qiE -- "$require"; then
             deny "garita: $target is pinned to $require; do not override its model with $override."
         fi
-        exit 0
+        [[ -f "$(garita_state_dir critical)/$(in_input '.session_id // ""')" ]] || exit 0
+        trap 'deny "garita: guard-model failed on a critical session; blocked until it is fixed."' ERR
+        [[ "$target" == fork ]] && override=""
+        sub=$(agent_model "${target:-general-purpose}" "$override")
+        [[ -n "$sub" ]] || deny "garita: this session is on critical work and the model of ${target} is unknown; pass model: ${require%%|*} or pick an agent pinned to $require."
+        printf '%s' "$sub" | grep -qiE -- "$require" && exit 0
+        deny "garita: this session is on critical work; ${target} runs $sub, not $require. Do it yourself or pass model: ${require%%|*}."
         ;;
 esac
 
@@ -84,13 +101,16 @@ trap 'block "garita: guard-model failed on critical work; blocked until it is fi
 agent=$(in_input '.agent_type // ""')
 if [[ -n "$agent" ]]; then
     [[ " $agents " == *" $agent "* ]] && exit 0
-    block "$message (subagent $agent is not one of: ${agents:-none})"
+    sub=$(agent_model "$agent")
+    [[ -n "$sub" ]] && printf '%s' "$sub" | grep -qiE -- "$require" && exit 0
+    block "$message (subagent $agent runs ${sub:-an unknown model} and is not one of: ${agents:-none})"
 fi
 
-session=$(in_input '.session_id // ""')
-state="$(garita_state_dir model)/$session"
-model=""
-[[ -n "$session" && -f "$state" ]] && model=$(cat "$state")
+model=$(session_model)
 [[ -n "$model" ]] || block "$message (current model unknown)"
-printf '%s' "$model" | grep -qiE -- "$require" && exit 0
+if printf '%s' "$model" | grep -qiE -- "$require"; then
+    session=$(in_input '.session_id // ""')
+    [[ -n "$session" ]] && : >"$(garita_state_dir critical)/$session"
+    exit 0
+fi
 block "$message (current model: $model)"
