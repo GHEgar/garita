@@ -141,7 +141,9 @@ Globs without a `/` match the file name; globs with a `/` match the path relativ
 
 `model` blocks critical work unless the session runs the required model. The model is not in the hook
 input, so `SessionStart` and `PostModelSwitch` write it to `$GARITA_STATE_DIR/model/<session_id>`;
-`UserPromptSubmit` and `PreToolUse` read it.
+`UserPromptSubmit` and `PreToolUse` read it. `SessionStart` often omits the model, and `/model` to the
+model already running fires no switch, so without a recorded state garita falls back to the last model
+in the transcript, then `ANTHROPIC_MODEL`, then `model` in the project and user settings.
 
 ```json
 {
@@ -162,9 +164,16 @@ input, so `SessionStart` and `PostModelSwitch` write it to `$GARITA_STATE_DIR/mo
 | `commands`, `files` | not `require` or unknown | tool call denied |
 | any, inside a subagent | subagent type not in `agents` | denied, even under the required model |
 | `Agent` call to a type in `agents` with a `model` override that is not `require` | — | denied |
+| `Agent` call after the session passed critical work | subagent model not `require` or unknown | denied |
 
-Agents listed in `agents` must pin the model in their frontmatter (`model: opus`). Unknown state fails
-closed: run `/model` once to record it.
+`require` is a pattern, so `opus|fable` accepts either. Once the session passes critical work it stays
+critical: every subagent must then run `require`, read from the `model` override, the agent's
+frontmatter (`model` missing or `inherit` takes the session model) or `CLAUDE_CODE_SUBAGENT_MODEL`.
+Agents with no definition file other than `general-purpose` and `fork` count as unknown; pass `model`
+to use them. A subagent on `require` may do critical work too.
+
+Agents listed in `agents` must pin the model in their frontmatter (`model: opus`). When none of those
+names a model it fails closed: run `/model` once to record it.
 
 ### Gated pull requests
 
