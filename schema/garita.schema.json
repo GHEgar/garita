@@ -194,6 +194,27 @@
                 }
             }
         },
+        "protected": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": [
+                    "branch"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                    "branch": {
+                        "type": "string"
+                    },
+                    "heads": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "reminders": {
             "type": "object",
             "additionalProperties": false,

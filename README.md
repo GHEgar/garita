@@ -188,6 +188,28 @@ record only if it passes:
 `base` and `head` are anchored regular expressions; `head` defaults to any branch. A new commit on the
 head branch invalidates the record. Records live in `$GARITA_STATE_DIR/checks`.
 
+### Protected branches
+
+`protected` keeps a branch reachable only through pull requests from allowed heads, merged by hand.
+
+```json
+{
+    "protected": [
+        { "branch": "production", "heads": "staging|hotfix/.*", "message": "Production only takes PRs." }
+    ]
+}
+```
+
+| Command | Denied when |
+|---|---|
+| `git push` | a refspec targets the branch, or there is no refspec and the checkout is on it |
+| `git commit`, `merge`, `cherry-pick`, `revert`, `am`, `rebase` | the checkout is on the branch (`--ff-only`, `--abort` pass) |
+| `gh pr create --base`, `gh pr edit --base` | the head does not match `heads` (default: any) |
+| `gh pr merge --auto` | the PR's base is the branch; asks if `gh` cannot read it |
+
+`branch` and `heads` are anchored regular expressions. The repository is taken from the last `git -C`,
+then the last `cd`, then the hook's working directory.
+
 ### Stop reminders
 
 `reminders` makes the agent keep working when, at the end of a turn, recent commits are left behind.

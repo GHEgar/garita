@@ -3,6 +3,7 @@ set -Eeuo pipefail
 
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/config.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/decision.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/repo.sh"
 
 input=$(cat)
 trap 'if [[ "$input" == *push* ]]; then garita_fail_closed guard-git; else garita_fail_open guard-git; fi' ERR
@@ -79,6 +80,34 @@ while IFS= read -r rule; do
         deny "$(printf '%s' "$rule" | jq -r '.message')"
     fi
 done < <(cfg '.git.extraDeny // [] | .[] | tojson')
+
+if [[ "$(cfg '.protected // [] | length')" != 0 ]]; then
+    dir=$(garita_dir "$input" "$plain")
+    current=$(git -C "$dir" branch --show-current 2>/dev/null || true)
+    if [[ "$pushing" == true ]]; then
+        read -ra words <<<"$({ printf '%s' "$plain" | grep -oE 'push([[:space:]][^;&|)]*)?' || true; } | head -1)"
+        refs=()
+        all=()
+        for word in "${words[@]:1}"; do
+            [[ "$word" == --all || "$word" == --branches ]] && mapfile -t all < <(git -C "$dir" for-each-ref --format='%(refname:short)' refs/heads 2>/dev/null || true)
+            [[ "$word" == -* ]] || refs+=("$word")
+        done
+        targets=("${refs[@]:1}" "${all[@]}")
+        ((${#targets[@]})) || targets=("$current")
+        for ref in "${targets[@]}"; do
+            target=${ref##*:}
+            [[ "$target" == HEAD ]] && target=$current
+            if rule=$(garita_protected "$config" "$target"); then
+                deny "$(printf '%s' "$rule" | jq -r '"\(.message) (direct push to \(.name))"')"
+            fi
+        done
+    fi
+    if git_sub '(commit|merge|cherry-pick|revert|am|rebase)' && ! matches '[[:space:]]--(ff-only|abort|quit|skip)([[:space:]]|$)'; then
+        if rule=$(garita_protected "$config" "$current"); then
+            deny "$(printf '%s' "$rule" | jq -r '"\(.message) (new commits on \(.name))"')"
+        fi
+    fi
+fi
 
 attribution=$(cfg '.git.attributionPatterns // [] | join("|")')
 if [[ -n "$attribution" ]] && git_sub '(commit|merge|tag|commit-tree|notes|am|cherry-pick|revert|rebase)'; then
