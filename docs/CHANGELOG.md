@@ -5,6 +5,18 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.3.0] - 2026-12-07
+
+### Agregado
+
+- `protected`: una rama solo recibe PRs desde las ramas de `heads`, mergeados a mano. Niega el push
+  directo, los commits, merges y rebases en su checkout, el PR o el cambio de base desde otra rama y
+  `gh pr merge --auto` hacia ella.
+
+### Cambiado
+
+- `guard-pr` resuelve el repositorio también desde `git -C`, igual que `guard-git`.
+
 ## [1.2.1] - 2026-12-04
 
 ### Corregido
