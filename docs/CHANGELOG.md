@@ -5,6 +5,13 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.5.1] - 2026-12-08
+
+### Corregido
+
+- `reminders.ahead` ya no cuenta los merges: tras bajar un hotfix, el merge de la bajada dejaba a
+  `develop` «adelante» de `staging` sin diferencia de contenido.
+
 ## [1.5.0] - 2026-12-08
 
 ### Agregado

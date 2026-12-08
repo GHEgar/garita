@@ -242,7 +242,7 @@ Each finding is reminded once.
 }
 ```
 
-- `ahead`: `from` has commits from the last `windowHours` that `origin/<to>` lacks (fetched before
+- `ahead`: `from` has non-merge commits from the last `windowHours` that `origin/<to>` lacks (fetched before
   reminding). Stays quiet while an open PR from `from` to `to` exists (checked with `gh`, if
   installed and authenticated).
 - `behind`: `origin/<from>` has non-merge commits that `origin/<to>` lacks, at any age. Meant for
