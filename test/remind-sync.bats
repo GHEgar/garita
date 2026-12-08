@@ -116,3 +116,54 @@ stop() {
     run stop
     [[ "$output" == *'Open the PR.'* ]]
 }
+
+behind_setup() {
+    git -C "$REPO" push -q origin develop:main develop:qa
+    git -C "$REPO" fetch -q origin
+    write_config "$(jq -n --arg r "$REPOS/*" '{reminders: {repos: [$r], behind: [{from: "main", to: "qa", message: "Bring it down."}, {from: "qa", to: "develop"}]}}')"
+}
+
+land() {
+    git -C "$REPO" checkout -q -B "w-$1" "origin/$1"
+    commit "$2"
+    git -C "$REPO" push -q origin "HEAD:$1"
+    git -C "$REPO" fetch -q origin
+}
+
+@test 'behind: commits on main missing from qa block the stop' {
+    behind_setup
+    land main fix
+    run stop
+    [[ "$(printf '%s' "$output" | jq -r .decision)" == block ]]
+    [[ "$(printf '%s' "$output" | jq -r .reason)" == 'Bring it down. [main → qa: app +1]' ]]
+}
+
+@test 'behind: reminds once per pair of tips, even with a PR open' {
+    behind_setup
+    land main fix
+    GH_OPEN_PRS=1 run stop
+    [[ -n "$output" ]]
+    run stop
+    [[ -z "$output" ]]
+    land main another
+    run stop
+    [[ "$output" == *'app +2'* ]]
+}
+
+@test 'behind: a merge bringing main down silences it' {
+    behind_setup
+    land main fix
+    git -C "$REPO" checkout -q -B down origin/qa
+    git -C "$REPO" -c user.name=t -c user.email=t@t merge -q --no-ff --no-edit origin/main
+    git -C "$REPO" push -q origin HEAD:qa HEAD:develop
+    git -C "$REPO" fetch -q origin
+    run stop
+    [[ -z "$output" ]]
+}
+
+@test 'behind: qa ahead of develop uses the default message' {
+    behind_setup
+    land qa fix
+    run stop
+    [[ "$output" == *'[qa → develop: app +1]'* ]]
+}

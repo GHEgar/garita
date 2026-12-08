@@ -230,6 +230,7 @@ Each finding is reminded once.
         "repos": ["~/code/*"],
         "windowHours": 12,
         "ahead": [{ "from": "develop", "to": "staging", "message": "Open the develop to staging PR." }],
+        "behind": [{ "from": "production", "to": "staging", "message": "Propagate the hotfix down." }],
         "queue": {
             "files": ["runbook/deploy-*.md"],
             "marker": "Undated.",
@@ -244,6 +245,9 @@ Each finding is reminded once.
 - `ahead`: `from` has commits from the last `windowHours` that `origin/<to>` lacks (fetched before
   reminding). Stays quiet while an open PR from `from` to `to` exists (checked with `gh`, if
   installed and authenticated).
+- `behind`: `origin/<from>` has non-merge commits that `origin/<to>` lacks, at any age. Meant for
+  hotfixes that must flow down the same day. Remotes are fetched when the last fetch is older than
+  ten minutes. Keeps reminding, once per pair of tips, until `to` has them, even with a PR open.
 - `queue`: the queue is the file among `files` (relative to the project) that contains `marker`. Commits
   on `branch` touching `paths` (git globs) newer than the queue's last change trigger the reminder.
 

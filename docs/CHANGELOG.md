@@ -5,6 +5,14 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.5.0] - 2026-12-08
+
+### Agregado
+
+- `reminders.behind`: al cerrar el turno avisa si `origin/<from>` trae commits (sin contar merges)
+  que `origin/<to>` no tiene, de cualquier antigüedad y aunque haya PR abierto. Pensado para que un
+  hotfix baje el mismo día a las ramas de abajo. Hace fetch si el último pasa de diez minutos.
+
 ## [1.4.0] - 2026-12-07
 
 ### Agregado
