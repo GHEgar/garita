@@ -34,7 +34,7 @@ new_key() {
 }
 
 ahead() {
-    git -C "$1" rev-list --count --since="@$cutoff" "origin/$3..refs/heads/$2" 2>/dev/null || echo 0
+    git -C "$1" rev-list --count --no-merges --since="@$cutoff" "origin/$3..refs/heads/$2" 2>/dev/null || echo 0
 }
 
 pr_open() {

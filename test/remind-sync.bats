@@ -167,3 +167,14 @@ land() {
     run stop
     [[ "$output" == *'[qa → develop: app +1]'* ]]
 }
+
+@test 'ahead: merge commits alone do not count' {
+    git -C "$REPO" checkout -q -b side
+    commit side
+    git -C "$REPO" push -q origin side:staging
+    git -C "$REPO" checkout -q develop
+    git -C "$REPO" -c user.name=t -c user.email=t@t merge -q --no-ff --no-edit side
+    git -C "$REPO" fetch -q origin
+    run stop
+    [[ -z "$output" ]]
+}

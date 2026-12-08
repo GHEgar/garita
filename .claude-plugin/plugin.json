@@ -1,6 +1,6 @@
 {
     "name": "garita",
-    "version": "1.5.0",
+    "version": "1.5.1",
     "description": "Guards for agent context repos: blocks or confirms git push, rejects agent attributions, confirms commits, enforces content rules, requires a model for critical work, gates PRs on local checks, protects release branches",
     "author": {
         "name": "GHEgar"
