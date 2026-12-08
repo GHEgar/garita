@@ -66,6 +66,36 @@ while IFS= read -r pair; do
     fi
 done < <(rule '.ahead // [] | .[] | @json')
 
+fresh_remote() {
+    local head
+    head=$(git -C "$1" rev-parse --git-path FETCH_HEAD 2>/dev/null) || return 0
+    [[ "$head" = /* ]] || head="$1/$head"
+    [[ -f "$head" ]] && (($(date +%s) - $(stat -c %Y "$head") < 600)) && return 0
+    timeout 15 git -C "$1" fetch -q origin 2>/dev/null || true
+}
+
+while IFS= read -r pair; do
+    [[ -n "$pair" ]] || continue
+    from=$(printf '%s' "$pair" | jq -r '.from')
+    to=$(printf '%s' "$pair" | jq -r '.to')
+    for repo in "${repos[@]}"; do
+        git -C "$repo" rev-parse --verify -q "refs/remotes/origin/$from" >/dev/null && fresh_remote "$repo" &
+    done
+    wait
+    found=()
+    for repo in "${repos[@]}"; do
+        tip=$(git -C "$repo" rev-parse --verify -q "refs/remotes/origin/$from" 2>/dev/null) || continue
+        base=$(git -C "$repo" rev-parse --verify -q "refs/remotes/origin/$to" 2>/dev/null) || continue
+        count=$(git -C "$repo" rev-list --count --no-merges "$base..$tip" 2>/dev/null || echo 0)
+        [[ "$count" -gt 0 ]] || continue
+        new_key "behind:$repo:$from:$to:$tip:$base" || continue
+        found+=("$(basename "$repo") +$count")
+    done
+    if ((${#found[@]})); then
+        lines+=("$(printf '%s' "$pair" | jq -r '.message // "Commits on origin/<from> are missing from origin/<to>; propagate them."') [$from → $to: ${found[*]}]")
+    fi
+done < <(rule '.behind // [] | .[] | @json')
+
 queue=$(rule '.queue // empty')
 if [[ -n "$queue" ]]; then
     branch=$(rule '.queue.branch // "develop"')
