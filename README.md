@@ -4,7 +4,8 @@
 
 Guards for agent context repos: blocks git push, rejects agent attributions, confirms commits, enforces content rules
 
-A Claude Code plugin that guards agent context repositories:
+A Claude Code plugin, with adapters for opencode, Codex and Gemini CLI, that guards agent context
+repositories:
 
 - **Blocks `git push`** and its usual evasions: command prefixes (`command`, `env`, `sudo`,
   `timeout`…), absolute paths to `git`, global options (`git -C dir push`), subshells, `bash -c`,
@@ -54,6 +55,8 @@ To try it without installing: `claude --plugin-dir /path/to/garita`.
 |---|---|---|
 | `.claude-plugin/`, `hooks/` | Claude Code plugin: `guard-git` and `guard-content` before a tool call, `mirror` after a write | `bash`, `jq` |
 | `opencode/garita.js` | opencode plugin that runs the same hooks | opencode, `bash`, `jq` |
+| `.codex-plugin/`, `codex/` | Codex plugin that runs the same hooks through `adapters/hook.sh` | Codex, `bash`, `jq` |
+| `gemini/` | Gemini CLI extension that runs the same hooks through `adapters/hook.sh` | Gemini CLI, `bash`, `jq` |
 | `bin/link-context.sh` | Links the fichas of a context repo into the code repos | `bash`, `git` |
 
 ## Quick start
@@ -140,6 +143,37 @@ ln -s /path/to/garita/opencode/garita.js ~/.config/opencode/plugins/garita.js
 }
 ```
 
+## Codex
+
+[`codex/hooks.json`](codex/hooks.json) runs the hooks through [`adapters/hook.sh`](adapters/hook.sh),
+which translates the Codex payload and answer. `git push`, remote ref writes, attributions and
+`-F/--file` are denied; content rules and mirrors also apply to `apply_patch`, file by file and on the
+added lines only. Codex hooks cannot ask, so commit confirmation comes from Codex's own approvals.
+
+As a plugin, [`.codex-plugin/plugin.json`](.codex-plugin/plugin.json) points Codex at those hooks. Without
+the plugin, copy the entries of `codex/hooks.json` into `~/.codex/hooks.json` and replace
+`${PLUGIN_ROOT}` with the path to garita. Either way, review and trust the hooks with `/hooks`.
+
+## Gemini CLI
+
+[`gemini/`](gemini/) is a Gemini CLI extension with the same three hooks on `run_shell_command`,
+`write_file` and `replace`. Its commands reach `adapters/` through the parent directory, so link the
+extension instead of installing a copy:
+
+```bash
+gemini extensions link /path/to/garita/gemini
+```
+
+Gemini CLI hooks cannot ask either: a commit is allowed and confirmation comes from Gemini CLI's own
+approvals.
+
+## Other harnesses
+
+The hooks read the Claude Code payload on stdin (`tool_input.command`, `tool_input.file_path`,
+`tool_input.content`, `tool_input.new_string`, `tool_input.edits[].new_string`), take the project from
+`CLAUDE_PROJECT_DIR` and answer with `hookSpecificOutput.permissionDecision`. A harness with command
+hooks can run them directly or through a translation like `adapters/hook.sh`.
+
 ## Linking fichas
 
 ```bash
@@ -174,7 +208,7 @@ If a repo carries its own copies of these guards in `.claude/hooks/`:
 ```bash
 bats test/
 bun test test/opencode.test.js
-shellcheck hooks/*.sh bin/*.sh lib/*.sh
+shellcheck hooks/*.sh bin/*.sh lib/*.sh adapters/*.sh
 claude plugin validate .
 ```
 

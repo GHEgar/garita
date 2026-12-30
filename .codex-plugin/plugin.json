@@ -1,0 +1,6 @@
+{
+    "name": "garita",
+    "version": "1.0.0",
+    "description": "Guards for agent context repos: blocks git push, rejects agent attributions, enforces content rules",
+    "hooks": "./codex/hooks.json"
+}

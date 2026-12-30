@@ -5,6 +5,14 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
 [Versionado Semántico](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Agregado
+
+- Adaptador `adapters/hook.sh` que corre los hooks desde Codex y Gemini CLI y traduce su entrada y su
+  respuesta. En Codex, las reglas de contenido y el espejo leen `apply_patch` archivo por archivo.
+- Plugin de Codex (`.codex-plugin/plugin.json`, `codex/hooks.json`) y extensión de Gemini CLI (`gemini/`).
+
 ## [1.0.0] - 2026-10-13
 
 ### Agregado

@@ -1,0 +1,20 @@
+{
+    "hooks": {
+        "PreToolUse": [
+            {
+                "matcher": "^Bash$",
+                "hooks": [{ "type": "command", "command": "\"${PLUGIN_ROOT}\"/adapters/hook.sh codex guard-git" }]
+            },
+            {
+                "matcher": "^(apply_patch|Edit|Write)$",
+                "hooks": [{ "type": "command", "command": "\"${PLUGIN_ROOT}\"/adapters/hook.sh codex guard-content" }]
+            }
+        ],
+        "PostToolUse": [
+            {
+                "matcher": "^(apply_patch|Edit|Write)$",
+                "hooks": [{ "type": "command", "command": "\"${PLUGIN_ROOT}\"/adapters/hook.sh codex mirror" }]
+            }
+        ]
+    }
+}

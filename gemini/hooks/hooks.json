@@ -1,0 +1,20 @@
+{
+    "hooks": {
+        "BeforeTool": [
+            {
+                "matcher": "^run_shell_command$",
+                "hooks": [{ "name": "garita-git", "type": "command", "command": "\"${extensionPath}${/}..${/}adapters${/}hook.sh\" gemini guard-git" }]
+            },
+            {
+                "matcher": "^(write_file|replace)$",
+                "hooks": [{ "name": "garita-content", "type": "command", "command": "\"${extensionPath}${/}..${/}adapters${/}hook.sh\" gemini guard-content" }]
+            }
+        ],
+        "AfterTool": [
+            {
+                "matcher": "^(write_file|replace)$",
+                "hooks": [{ "name": "garita-mirror", "type": "command", "command": "\"${extensionPath}${/}..${/}adapters${/}hook.sh\" gemini mirror" }]
+            }
+        ]
+    }
+}

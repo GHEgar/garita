@@ -12,12 +12,27 @@ validate() {
     [[ -z "$output" ]]
 }
 
-@test 'consumer configs match the schema' {
-    for config in "$HOME"/mua/ideas-*/.claude/garita.json; do
-        [[ -f "$config" ]] || skip "$config not present"
-        run validate "$config"
-        [[ -z "$output" ]] || { echo "$config: $output" >&2; return 1; }
-    done
+@test 'a full config matches the schema' {
+    cat >"$BATS_TEST_TMPDIR/full.json" <<'JSON'
+{
+    "git": {
+        "pushMessage": "Push is done by the user.",
+        "refsMessage": "Writing remote refs is a push.",
+        "extraDeny": [{ "pattern": "deploy-prod", "message": "The user deploys." }],
+        "attributionPatterns": ["co-authored-by:", "generated with"],
+        "attributionMessage": "No agent attributions.",
+        "confirmCommit": true,
+        "confirmMessage": "Check repository, branch and message.",
+        "denyCommitFile": true,
+        "commitFileMessage": "Use git commit -m."
+    },
+    "content": [{ "files": ["compose*.y*ml"], "pattern": "\\$\\{[A-Za-z_]+:?-", "message": "No inline defaults." }],
+    "mirror": [{ "from": "CLAUDE.md", "to": "AGENTS.md" }]
+}
+JSON
+    run validate "$BATS_TEST_TMPDIR/full.json"
+    [[ "$status" -eq 0 ]]
+    [[ -z "$output" ]]
 }
 
 @test 'unknown keys are reported' {
