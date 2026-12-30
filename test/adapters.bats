@@ -36,6 +36,35 @@ gemini_decision() {
     [[ -z "$output" ]]
 }
 
+@test 'codex: push in ask mode is denied because codex cannot ask' {
+    write_config '{"git": {"push": "ask", "pushMessage": "Push a mano."}}'
+    run codex_bash 'git push origin develop'
+    [[ "$(decision)" == deny ]]
+    [[ "$(reason)" == 'Push a mano.' ]]
+}
+
+@test 'codex: commit and push in ask mode is denied' {
+    write_config '{"git": {"push": "ask"}}'
+    run codex_bash 'git commit -m "feat: x" && git push'
+    [[ "$(decision)" == deny ]]
+}
+
+@test 'codex: repeating a remote delete in ask mode stays denied' {
+    export GARITA_STATE_DIR="$BATS_TEST_TMPDIR/state"
+    write_config '{"git": {"push": "ask"}}'
+    run codex_bash 'git push origin --delete vieja'
+    [[ "$(decision)" == deny ]]
+    run codex_bash 'git push origin --delete vieja'
+    [[ "$(decision)" == deny ]]
+}
+
+@test 'codex: commit passes with push in ask mode' {
+    write_config '{"git": {"push": "ask"}}'
+    run codex_bash 'git commit -m "feat: x"'
+    [[ "$status" -eq 0 ]]
+    [[ -z "$output" ]]
+}
+
 @test 'codex: commit with -F is denied' {
     run codex_bash 'git commit -F msg.txt'
     [[ "$(decision)" == deny ]]
@@ -117,6 +146,18 @@ gemini_decision() {
 }
 
 @test 'gemini: commit is allowed because gemini cannot ask' {
+    run gemini_tool run_shell_command '{"command": "git commit -m \"feat: x\""}' guard-git
+    [[ "$(gemini_decision)" == allow ]]
+}
+
+@test 'gemini: push in ask mode is denied because gemini cannot ask' {
+    write_config '{"git": {"push": "ask"}}'
+    run gemini_tool run_shell_command '{"command": "git push origin develop"}' guard-git
+    [[ "$(gemini_decision)" == deny ]]
+}
+
+@test 'gemini: commit is allowed with push in ask mode' {
+    write_config '{"git": {"push": "ask"}}'
     run gemini_tool run_shell_command '{"command": "git commit -m \"feat: x\""}' guard-git
     [[ "$(gemini_decision)" == allow ]]
 }

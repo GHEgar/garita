@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/state.sh"
+
+usage() {
+    echo 'usage: garita-checked [--note TEXT]... [-- COMMAND...]' >&2
+    echo 'Runs COMMAND in the current repo and, if it passes, records the checks for this branch and HEAD.' >&2
+    exit 2
+}
+
+notes=()
+while (($#)); do
+    case "$1" in
+        --note) [[ $# -ge 2 ]] || usage; notes+=("$2"); shift 2 ;;
+        --) shift; break ;;
+        -h | --help) usage ;;
+        *) usage ;;
+    esac
+done
+(($# || ${#notes[@]})) || usage
+
+path=$(git rev-parse --show-toplevel)
+branch=$(git branch --show-current)
+[[ -n "$branch" ]] || { echo 'garita-checked: detached HEAD, check out a branch first' >&2; exit 1; }
+slug=$(git remote get-url origin 2>/dev/null | garita_slug || true)
+[[ -n "$slug" ]] || slug=$(basename "$path")
+sha=$(git rev-parse HEAD)
+
+if (($#)); then
+    "$@"
+fi
+
+[[ "$(git rev-parse HEAD)" == "$sha" ]] || { echo 'garita-checked: HEAD moved while checking, run it again' >&2; exit 1; }
+
+marker=$(garita_marker "$slug" "$branch")
+notes_json=$(jq -n '$ARGS.positional' --args "${notes[@]}")
+jq -n --arg path "$path" --arg sha "$sha" --arg slug "$slug" --arg branch "$branch" --arg cmd "$*" \
+    --argjson notes "$notes_json" \
+    '{path: $path, sha: $sha, slug: $slug, branch: $branch, command: $cmd, notes: $notes, at: (now | todate)}' >"$marker"
+echo "garita-checked: recorded $slug $branch @ ${sha:0:8}"

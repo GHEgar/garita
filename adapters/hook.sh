@@ -44,7 +44,7 @@ list=$(payloads)
 while IFS= read -r payload; do
     [[ -n "$payload" ]] || continue
     status=0
-    output=$(printf '%s' "$payload" | "$hooks_dir/$hook.sh") || status=$?
+    output=$(printf '%s' "$payload" | GARITA_NO_ASK=1 "$hooks_dir/$hook.sh") || status=$?
     if [[ "$status" -eq 2 ]]; then
         exit 2
     fi
